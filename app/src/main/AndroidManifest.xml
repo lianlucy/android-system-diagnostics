@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Normal permissions (automatically granted at install time): -->
+    <!-- Required to inspect active network transport, validation, metered status, and link bandwidth estimates. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Required to inspect Wi-Fi link metadata such as RSSI, frequency, and link speed. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
+    <!-- Optional runtime permissions (NOT requested automatically on launch): -->
+    <!-- Only needed if the user opts in to display the connected Wi-Fi SSID/BSSID on Android 8.1+. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- Intentionally NOT requested: INTERNET (offline-first, zero telemetry, no data leaves the device) -->
+    <!-- Intentionally NOT requested: PACKAGE_USAGE_STATS (special system permission for per-app breakdown) -->
+
+    <application
+        android:name=".DiagnosticsApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_launcher_foreground"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SystemDiagnostics">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SystemDiagnostics">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
