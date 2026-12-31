@@ -4,9 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
-import android.net.wifi.WifiInfo
-import android.net.wifi.WifiManager
-import android.os.Build
 import com.lianlucy.diagnostics.core.formatting.DiagnosticFormatters
 import com.lianlucy.diagnostics.core.model.DataQuality
 import com.lianlucy.diagnostics.core.model.DiagnosticCategory
@@ -16,6 +13,7 @@ import com.lianlucy.diagnostics.core.permissions.PermissionCatalog
 
 class NetworkInfoCollector(
     private val context: Context,
+    private val wifiSsidResolver: WifiSsidResolver = WifiSsidResolver(context),
 ) {
     data class Result(
         val section: DiagnosticSection,
@@ -24,7 +22,7 @@ class NetworkInfoCollector(
         val summaryQuality: DataQuality,
     )
 
-    fun collect(): Result {
+    suspend fun collect(): Result {
         val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val metrics = mutableListOf<DiagnosticMetric>()
         val hasFineLocation = PermissionCatalog.hasFineLocation(context)
@@ -109,7 +107,12 @@ class NetworkInfoCollector(
             }
 
             if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                val wifiInfo = extractWifiInfo(capabilities)
+                val resolvedWifi = wifiSsidResolver.resolve(
+                    connectivityManager = connectivityManager,
+                    capabilities = capabilities,
+                    hasFineLocation = hasFineLocation,
+                )
+                val wifiInfo = resolvedWifi.wifiInfo
                 if (wifiInfo != null) {
                     val rssi = wifiInfo.rssi
                     if (rssi != -127 && rssi != 0) {
@@ -135,36 +138,36 @@ class NetworkInfoCollector(
                             source = "WifiInfo.frequency",
                         )
                     }
-                    val ssid = wifiInfo.ssid?.removeSurrounding("\"")
-                    when {
-                        !hasFineLocation -> {
-                            metrics += DiagnosticMetric.unavailable(
-                                label = "Wi-Fi SSID",
-                                source = "WifiInfo.ssid",
-                                reason = "Grant optional Location permission in Permissions to read Wi-Fi SSID on Android 8.1+.",
-                            )
-                        }
-                        ssid.isNullOrBlank() || ssid == "<unknown ssid>" -> {
-                            metrics += DiagnosticMetric.unavailable(
-                                label = "Wi-Fi SSID",
-                                source = "WifiInfo.ssid",
-                                reason = "SSID hidden by OS (check device Location toggle).",
-                            )
-                        }
-                        else -> {
-                            metrics += DiagnosticMetric.measured(
-                                label = "Wi-Fi SSID",
-                                value = ssid,
-                                source = "WifiInfo.ssid",
-                            )
-                        }
-                    }
                 } else {
                     metrics += DiagnosticMetric.unavailable(
                         label = "Wi-Fi Link Details",
                         source = "WifiInfo",
                         reason = "Transport metadata unavailable on this connection.",
                     )
+                }
+
+                when (val ssidResult = resolvedWifi.ssidResult) {
+                    is WifiSsidResult.Available -> {
+                        metrics += DiagnosticMetric.measured(
+                            label = "Wi-Fi SSID",
+                            value = ssidResult.ssid,
+                            source = ssidResult.source,
+                        )
+                    }
+                    WifiSsidResult.PermissionMissing -> {
+                        metrics += DiagnosticMetric.unavailable(
+                            label = "Wi-Fi SSID",
+                            source = WifiSsidParser.SOURCE_LOCATION_CALLBACK,
+                            reason = "Grant optional Location permission in Permissions to read Wi-Fi SSID on Android 8.1+.",
+                        )
+                    }
+                    is WifiSsidResult.HiddenByOs -> {
+                        metrics += DiagnosticMetric.unavailable(
+                            label = "Wi-Fi SSID",
+                            source = WifiSsidParser.SOURCE_LOCATION_CALLBACK,
+                            reason = ssidResult.reason,
+                        )
+                    }
                 }
             }
 
@@ -230,14 +233,5 @@ class NetworkInfoCollector(
             detailValue = detailValue,
             summaryQuality = summaryQuality,
         )
-    }
-
-    @Suppress("DEPRECATION")
-    private fun extractWifiInfo(capabilities: NetworkCapabilities): WifiInfo? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            (capabilities.transportInfo as? WifiInfo)?.let { return it }
-        }
-        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        return runCatching { wifiManager?.connectionInfo }.getOrNull()
     }
 }

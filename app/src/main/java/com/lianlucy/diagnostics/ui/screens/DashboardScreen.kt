@@ -250,7 +250,11 @@ fun DashboardScreen(
                         item(key = "footer_tip") {
                             Text(
                                 text = "Tip: Tap any metric row to inspect its Android API source. " +
-                                    if (uiState.autoRefreshEnabled) "Auto-refresh every 3s is active." else "Auto-refresh is paused.",
+                                    when {
+                                        uiState.isPollingActive -> "Auto-refresh every 3s is active."
+                                        uiState.autoRefreshEnabled -> "Auto-refresh resumes in foreground."
+                                        else -> "Auto-refresh is paused."
+                                    },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),

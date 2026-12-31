@@ -56,7 +56,7 @@ app/src/main/java/com/lianlucy/diagnostics/
 | **RAM** | Total/available/threshold/low-memory state, app Java & native heap | `ActivityManager.MemoryInfo`, `Runtime`, `Debug` | Used RAM and % are `Estimated` (`total − avail`, includes reclaimable OS cache). |
 | **Battery** | Charge %, status, source, health, temp, voltage, tech, current, charge counter, cycle count (API 34+), ETA (API 28+) | `ACTION_BATTERY_CHANGED`, `BatteryManager` | Cycle count requires API 34+ and OEM support. Current sign/units can vary by kernel. ETA is `Estimated`. |
 | **Storage** | Advertised total/free, partition total/available/block size | `StorageStatsManager`, `StatFs` | Used storage and % are `Estimated`. Per-app breakdown is `Unavailable` without `PACKAGE_USAGE_STATS`. |
-| **Network** | Transport, validation, metered state, link bandwidth, Wi-Fi RSSI/speed/freq/SSID, IP/DNS, Rx/Tx since boot | `ConnectivityManager`, `NetworkCapabilities`, `WifiInfo`, `LinkProperties`, `TrafficStats` | Bandwidth values are `Estimated` OS upper bounds, not speed tests. SSID requires optional location permission. |
+| **Network** | Transport, validation, metered state, link bandwidth, Wi-Fi RSSI/speed/freq/SSID, IP/DNS, Rx/Tx since boot | `ConnectivityManager`, `NetworkCapabilities`, `NetworkCallback (FLAG_INCLUDE_LOCATION_INFO)`, `WifiInfo`, `LinkProperties`, `TrafficStats` | Bandwidth values are `Estimated` OS upper bounds, not speed tests. SSID uses `FLAG_INCLUDE_LOCATION_INFO` on API 31+ with optional location permission and graceful fallback. |
 | **Device** | Manufacturer/model, Android version, API level, security patch, build ID, kernel, resolution, refresh rate, uptime, locale/timezone | `Build`, `WindowManager`/`Display`, `SystemClock` | Directly reported public API metadata. |
 
 ## Permissions & Privacy
@@ -74,14 +74,14 @@ app/src/main/java/com/lianlucy/diagnostics/
 - **System-wide CPU %:** Blocked by SELinux on `/proc/stat` for untrusted apps starting in Android 8.0 (API 26). Shown as `Unavailable` unless readable on a given kernel.
 - **CPU / SoC Temperature:** No universal public Android API exposes die temperature.
 - **Battery Cycle Count:** `BatteryManager.EXTRA_CYCLE_COUNT` requires Android 14 (API 34+) and OEM firmware reporting.
-- **Wi-Fi SSID:** Android 8.1+ hides SSID unless optional location permission is granted and device Location is enabled.
+- **Wi-Fi SSID:** Android 8.1+ hides SSID unless optional location permission is granted and device Location is enabled. On Android 12+ (API 31+), the app registers a short-lived `NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` with graceful fallback.
 - **No Active Speed Test:** Because `INTERNET` is intentionally omitted, bandwidth figures reflect `NetworkCapabilities` OS estimates rather than active throughput probes.
 
 ## Requirements & Setup
 
 - **JDK:** 17+ (CI and Gradle toolchain verified with **JDK 21**)
-- **Android SDK:** `compileSdk 35`, `targetSdk 35`, `minSdk 26` (Android 8.0)
-- **Gradle:** Wrapper included (`8.10.2`), AGP `8.7.3`, Kotlin `2.0.21`, Compose BOM `2024.12.01`
+- **Android SDK:** `compileSdk 36`, `targetSdk 36`, `minSdk 26` (Android 8.0)
+- **Gradle:** Wrapper included (`8.11.1`), AGP `8.10.1`, Kotlin `2.0.21`, Compose BOM `2024.12.01`
 
 ### Build & Run Locally
 

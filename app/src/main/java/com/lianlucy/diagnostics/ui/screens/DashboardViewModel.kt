@@ -19,24 +19,31 @@ data class DashboardUiState(
     val result: DiagnosticsResult = DiagnosticsResult.Loading,
     val selectedCategory: DiagnosticCategory? = null,
     val autoRefreshEnabled: Boolean = true,
-)
+    val isForegroundActive: Boolean = false,
+) {
+    val isPollingActive: Boolean get() = autoRefreshEnabled && isForegroundActive
+}
 
 class DashboardViewModel(
     private val repository: DiagnosticsRepository,
+    private val pollIntervalMs: Long = POLL_INTERVAL_MS,
 ) : ViewModel() {
     private val selectedCategory = MutableStateFlow<DiagnosticCategory?>(null)
     private val autoRefreshEnabled = MutableStateFlow(true)
+    private val isForegroundActive = MutableStateFlow(false)
     private var pollingJob: Job? = null
 
     val uiState: StateFlow<DashboardUiState> = combine(
         repository.state,
         selectedCategory,
         autoRefreshEnabled,
-    ) { result, category, autoRefresh ->
+        isForegroundActive,
+    ) { result, category, autoRefresh, foreground ->
         DashboardUiState(
             result = result,
             selectedCategory = category,
             autoRefreshEnabled = autoRefresh,
+            isForegroundActive = foreground,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -44,8 +51,18 @@ class DashboardViewModel(
         initialValue = DashboardUiState(),
     )
 
-    init {
-        startPolling()
+    fun setForegroundActive(active: Boolean) {
+        if (isForegroundActive.value == active) return
+        isForegroundActive.value = active
+        if (active) {
+            if (autoRefreshEnabled.value) {
+                startPolling()
+            } else if (repository.state.value is DiagnosticsResult.Loading) {
+                refreshNow()
+            }
+        } else {
+            stopPolling()
+        }
     }
 
     fun selectCategory(category: DiagnosticCategory?) {
@@ -61,31 +78,35 @@ class DashboardViewModel(
     fun toggleAutoRefresh() {
         val next = !autoRefreshEnabled.value
         autoRefreshEnabled.value = next
-        if (next) {
+        if (next && isForegroundActive.value) {
             startPolling()
         } else {
-            pollingJob?.cancel()
-            pollingJob = null
+            stopPolling()
         }
     }
 
     private fun startPolling() {
-        pollingJob?.cancel()
+        stopPolling()
         pollingJob = viewModelScope.launch {
-            while (autoRefreshEnabled.value) {
+            while (autoRefreshEnabled.value && isForegroundActive.value) {
                 repository.refresh()
-                delay(POLL_INTERVAL_MS)
+                delay(pollIntervalMs)
             }
         }
     }
 
-    override fun onCleared() {
+    private fun stopPolling() {
         pollingJob?.cancel()
+        pollingJob = null
+    }
+
+    override fun onCleared() {
+        stopPolling()
         super.onCleared()
     }
 
     companion object {
-        private const val POLL_INTERVAL_MS = 3_000L
+        const val POLL_INTERVAL_MS = 3_000L
 
         fun factory(repository: DiagnosticsRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
